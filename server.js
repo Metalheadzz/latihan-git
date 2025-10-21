@@ -2,7 +2,7 @@ const express = require('express');
 const mysql = require('mysql2');
 const app = express();
 
-// TAMBAHKAN INI - CORS Middleware
+// Middleware
 app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
     res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
@@ -10,15 +10,15 @@ app.use((req, res, next) => {
     next();
 });
 
-// Atau gunakan package cors (install dulu: npm install cors)
+// gunakan package cors (install dulu: npm install cors)
 // const cors = require('cors');
 // app.use(cors());
 
 const db = mysql.createConnection({
     host: 'localhost',
-    user: 'msob', // sesuaikan
-    password: '123', // sesuaikan
-    database: 'mylab' // sesuaikan
+    user: '123',
+    password: '123',
+    database: 'mylab'
 });
 
 db.connect((err) => {
