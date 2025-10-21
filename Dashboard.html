@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Energy Monitor Dashboard - UNSK</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 50%, #7e22ce 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(120, 119, 198, 0.3) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.3) 0%, transparent 50%);
+            pointer-events: none;
+            animation: backgroundMove 20s ease-in-out infinite;
+        }
+
+        @keyframes backgroundMove {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(30px, 30px); }
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(20px);
+            padding: 30px;
+            border-radius: 24px;
+            margin-bottom: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3), 0 0 1px rgba(255, 255, 255, 0.5) inset;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            animation: slideDown 0.6s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .header h1 {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            font-size: 2.5em;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            font-weight: 800;
+        }
+
+        .status-indicator {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #10b981, #059669);
+            animation: pulse 2s infinite;
+            box-shadow: 0 0 20px #10b981, 0 0 40px rgba(16, 185, 129, 0.5);
+            position: relative;
+        }
+
+        .status-indicator::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 150%;
+            height: 150%;
+            border-radius: 50%;
+            background: inherit;
+            opacity: 0;
+            animation: ripple 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(0.95); }
+        }
+
+        @keyframes ripple {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(2);
+            }
+        }
+
+        .header-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .info-item {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 16px 20px;
+            border-radius: 16px;
+            color: white;
+            font-size: 0.95em;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .info-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, transparent 100%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .info-item:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 30px rgba(102, 126, 234, 0.5);
+        }
+
+        .info-item:hover::before {
+            opacity: 1;
+        }
+
+        .info-label {
+            opacity: 0.95;
+            font-size: 0.85em;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .info-value {
+            font-weight: 700;
+            font-size: 1.15em;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 15px 45px rgba(0, 0, 0, 0.2);
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, #667eea, #764ba2, #f093fb);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.4s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.6em;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+            transition: transform 0.3s ease;
+        }
+
+        .card:hover .card-icon {
+            transform: rotate(8deg) scale(1.1);
+        }
+
+        .card-title {
+            font-size: 1.15em;
+            font-weight: 700;
+            color: #2d3748;
+            letter-spacing: -0.3px;
+        }
+
+        .metric-group {
+            display: grid;
+            gap: 14px;
+        }
+
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 16px;
+            background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 12px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .metric::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 4px;
+            height: 100%;
+            background: linear-gradient(180deg, #667eea, #764ba2);
+            transform: scaleY(0);
+            transition: transform 0.3s ease;
+        }
+
+        .metric:hover {
+            background: linear-gradient(135deg, #e9ecef 0%, #dee2e6 100%);
+            transform: translateX(4px);
+        }
+
+        .metric:hover::before {
+            transform: scaleY(1);
+        }
+
+        .metric-label {
+            color: #6c757d;
+            font-size: 0.95em;
+            font-weight: 500;
+        }
+
+        .metric-value {
+            font-size: 1.4em;
+            font-weight: 700;
+            color: #2d3748;
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+
+        .metric-unit {
+            font-size: 0.75em;
+            color: #a0aec0;
+            font-weight: 600;
+        }
+
+        .metric-highlight {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            box-shadow: 0 8px 25px rgba(102, 126, 234, 0.4);
+        }
+
+        .metric-highlight .metric-label,
+        .metric-highlight .metric-unit {
+            color: rgba(255, 255, 255, 0.95);
+        }
+
+        .metric-highlight .metric-value {
+            color: white;
+        }
+
+        .chart-container {
+            grid-column: 1 / -1;
+            background: rgba(255, 255, 255, 0.98);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 15px 45px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            animation: fadeInUp 0.6s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 350px;
+            margin-top: 20px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px;
+            color: white;
+            font-size: 1.3em;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .loading::after {
+            content: '';
+            display: block;
+            width: 50px;
+            height: 50px;
+            margin: 20px auto 0;
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .error {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            padding: 18px 24px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            box-shadow: 0 10px 30px rgba(239, 68, 68, 0.4);
+            animation: shake 0.5s ease-in-out;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-10px); }
+            75% { transform: translateX(10px); }
+        }
+
+        .last-update {
+            text-align: center;
+            color: rgba(255, 255, 255, 0.95);
+            font-size: 0.95em;
+            margin-top: 25px;
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 14px;
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-weight: 500;
+        }
+
+        .device-selector {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .device-selector label {
+            color: #2d3748;
+            font-weight: 600;
+            font-size: 0.95em;
+        }
+
+        .device-selector select {
+            padding: 10px 16px;
+            border-radius: 10px;
+            border: 2px solid #e2e8f0;
+            background: white;
+            color: #2d3748;
+            font-size: 0.95em;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            min-width: 200px;
+        }
+
+        .device-selector select:hover {
+            border-color: #667eea;
+        }
+
+        .device-selector select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+
+            .header-info {
+                grid-template-columns: 1fr;
+            }
+
+            .chart-wrapper {
+                height: 280px;
+            }
+
+            body {
+                padding: 15px;
+            }
+        }
+
+        .power-card .card-icon { 
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); 
+            color: white; 
+        }
+        .voltage-card .card-icon { 
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); 
+            color: white; 
+        }
+        .current-card .card-icon { 
+            background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%); 
+            color: white; 
+        }
+        .energy-card .card-icon { 
+            background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); 
+            color: white; 
+        }
+        .system-card .card-icon { 
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%); 
+            color: white; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>
+                <span class="status-indicator"></span>
+                Schneider iEM3255 Monitor
+            </h1>
+            
+            <div class="device-selector">
+                <label for="deviceSelect">Select Device:</label>
+                <select id="deviceSelect">
+                    <option value="">Loading devices...</option>
+                </select>
+            </div>
+
+            <div class="header-info" id="deviceInfo">
+                <div class="info-item">
+                    <div class="info-label">Location</div>
+                    <div class="info-value" id="sublokasi">-</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Device Model</div>
+                    <div class="info-value" id="devModel">-</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Serial Number</div>
+                    <div class="info-value" id="sn">-</div>
+                </div>
+                <div class="info-item">
+                    <div class="info-label">Manufacturer</div>
+                    <div class="info-value" id="manufacturer">-</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="errorContainer"></div>
+        <div id="loadingContainer" class="loading">Initializing dashboard...</div>
+
+        <div id="dashboardContent" style="display: none;">
+            <div class="grid">
+                <div class="card power-card">
+                    <div class="card-header">
+                        <div class="card-icon">⚡</div>
+                        <div class="card-title">Active Power</div>
+                    </div>
+                    <div class="metric-group">
+                        <div class="metric">
+                            <span class="metric-label">Phase L1</span>
+                            <span class="metric-value"><span id="dayaL1">0</span><span class="metric-unit">kW</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Phase L2</span>
+                            <span class="metric-value"><span id="dayaL2">0</span><span class="metric-unit">kW</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Phase L3</span>
+                            <span class="metric-value"><span id="dayaL3">0</span><span class="metric-unit">kW</span></span>
+                        </div>
+                        <div class="metric metric-highlight">
+                            <span class="metric-label">Average</span>
+                            <span class="metric-value"><span id="dayaAvg">0</span><span class="metric-unit">kW</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card voltage-card">
+                    <div class="card-header">
+                        <div class="card-icon">🔌</div>
+                        <div class="card-title">Voltage (L-N)</div>
+                    </div>
+                    <div class="metric-group">
+                        <div class="metric">
+                            <span class="metric-label">Phase L1</span>
+                            <span class="metric-value"><span id="teganganL1">0</span><span class="metric-unit">V</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Phase L2</span>
+                            <span class="metric-value"><span id="teganganL2">0</span><span class="metric-unit">V</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Phase L3</span>
+                            <span class="metric-value"><span id="teganganL3">0</span><span class="metric-unit">V</span></span>
+                        </div>
+                        <div class="metric metric-highlight">
+                            <span class="metric-label">Average</span>
+                            <span class="metric-value"><span id="teganganAvg">0</span><span class="metric-unit">V</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card current-card">
+                    <div class="card-header">
+                        <div class="card-icon">⚙️</div>
+                        <div class="card-title">Current</div>
+                    </div>
+                    <div class="metric-group">
+                        <div class="metric">
+                            <span class="metric-label">Phase L1</span>
+                            <span class="metric-value"><span id="arusL1">0</span><span class="metric-unit">A</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Phase L2</span>
+                            <span class="metric-value"><span id="arusL2">0</span><span class="metric-unit">A</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Phase L3</span>
+                            <span class="metric-value"><span id="arusL3">0</span><span class="metric-unit">A</span></span>
+                        </div>
+                        <div class="metric metric-highlight">
+                            <span class="metric-label">Average</span>
+                            <span class="metric-value"><span id="arusAvg">0</span><span class="metric-unit">A</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card energy-card">
+                    <div class="card-header">
+                        <div class="card-icon">📊</div>
+                        <div class="card-title">Total Power</div>
+                    </div>
+                    <div class="metric-group">
+                        <div class="metric">
+                            <span class="metric-label">Active Power</span>
+                            <span class="metric-value"><span id="powerAct">0</span><span class="metric-unit">kW</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Reactive Power</span>
+                            <span class="metric-value"><span id="powerReact">0</span><span class="metric-unit">kVAR</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Apparent Power</span>
+                            <span class="metric-value"><span id="powerAppr">0</span><span class="metric-unit">kVA</span></span>
+                        </div>
+                        <div class="metric metric-highlight">
+                            <span class="metric-label">Power Factor</span>
+                            <span class="metric-value"><span id="powerfactor">0</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card system-card">
+                    <div class="card-header">
+                        <div class="card-icon">🔋</div>
+                        <div class="card-title">Energy Consumption</div>
+                    </div>
+                    <div class="metric-group">
+                        <div class="metric">
+                            <span class="metric-label">Frequency</span>
+                            <span class="metric-value"><span id="frekuensi">0</span><span class="metric-unit">Hz</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Active Energy</span>
+                            <span class="metric-value"><span id="energyAct">0</span><span class="metric-unit">kWh</span></span>
+                        </div>
+                        <div class="metric">
+                            <span class="metric-label">Reactive Energy</span>
+                            <span class="metric-value"><span id="energyReact">0</span><span class="metric-unit">kVARh</span></span>
+                        </div>
+                        <div class="metric metric-highlight">
+                            <span class="metric-label">Total kWh</span>
+                            <span class="metric-value"><span id="kwh">0</span><span class="metric-unit">kWh</span></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="card-header">
+                    <div class="card-icon" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">📈</div>
+                    <div class="card-title">Real-Time Power Monitoring</div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="powerChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <div class="card-header">
+                    <div class="card-icon" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white;">📉</div>
+                    <div class="card-title">Voltage & Current Trends</div>
+                </div>
+                <div class="chart-wrapper">
+                    <canvas id="voltageCurrentChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="last-update">
+            Last updated: <span id="lastUpdate">Never</span>
+        </div>
+    </div>
+
+    <script>
+        const API_ENDPOINT = 'http://localhost:3000/api/devices';
+        const UPDATE_INTERVAL = 5000;
+        const MAX_DATA_POINTS = 20;
+
+        let allDevices = [];
+        let currentDeviceId = null;
+
+        const chartData = {
+            labels: [],
+            power: { L1: [], L2: [], L3: [], total: [] },
+            voltage: { L1: [], L2: [], L3: [] },
+            current: { L1: [], L2: [], L3: [] }
+        };
+
+        let powerChart, voltageCurrentChart;
+
+        function initCharts() {
+            const powerCtx = document.getElementById('powerChart').getContext('2d');
+            powerChart = new Chart(powerCtx, {
+                type: 'line',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [
+                        {
+                            label: 'Power L1 (kW)',
+                            data: chartData.power.L1,
+                            borderColor: '#f093fb',
+                            backgroundColor: 'rgba(240, 147, 251, 0.15)',
+                            tension: 0.4,
+                            fill: true,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Power L2 (kW)',
+                            data: chartData.power.L2,
+                            borderColor: '#4facfe',
+                            backgroundColor: 'rgba(79, 172, 254, 0.15)',
+                            tension: 0.4,
+                            fill: true,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Power L3 (kW)',
+                            data: chartData.power.L3,
+                            borderColor: '#43e97b',
+                            backgroundColor: 'rgba(67, 233, 123, 0.15)',
+                            tension: 0.4,
+                            fill: true,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Average Power (kW)',
+                            data: chartData.power.total,
+                            borderColor: '#f5576c',
+                            backgroundColor: 'rgba(245, 87, 108, 0.15)',
+                            tension: 0.4,
+                            borderWidth: 4,
+                            fill: true
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: { size: 12, weight: '600' },
+                                padding: 15,
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            padding: 12,
+                            titleFont: { size: 14, weight: 'bold' },
+                            bodyFont: { size: 13 },
+                            borderColor: 'rgba(255, 255, 255, 0.2)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Power (kW)',
+                                font: { size: 13, weight: '600' }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        }
+                    }
+                }
+            });
+
+            const vcCtx = document.getElementById('voltageCurrentChart').getContext('2d');
+            voltageCurrentChart = new Chart(vcCtx, {
+                type: 'line',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [
+                        {
+                            label: 'Voltage L1 (V)',
+                            data: chartData.voltage.L1,
+                            borderColor: '#667eea',
+                            yAxisID: 'y',
+                            tension: 0.4,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Voltage L2 (V)',
+                            data: chartData.voltage.L2,
+                            borderColor: '#764ba2',
+                            yAxisID: 'y',
+                            tension: 0.4,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Voltage L3 (V)',
+                            data: chartData.voltage.L3,
+                            borderColor: '#4facfe',
+                            yAxisID: 'y',
+                            tension: 0.4,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Current L1 (A)',
+                            data: chartData.current.L1,
+                            borderColor: '#f093fb',
+                            yAxisID: 'y1',
+                            tension: 0.4,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Current L2 (A)',
+                            data: chartData.current.L2,
+                            borderColor: '#f5576c',
+                            yAxisID: 'y1',
+                            tension: 0.4,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'Current L3 (A)',
+                            data: chartData.current.L3,
+                            borderColor: '#43e97b',
+                            yAxisID: 'y1',
+                            tension: 0.4,
+                            borderWidth: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top',
+                            labels: {
+                                font: { size: 12, weight: '600' },
+                                padding: 15,
+                                usePointStyle: true
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                            padding: 12,
+                            titleFont: { size: 14, weight: 'bold' },
+                            bodyFont: { size: 13 },
+                            borderColor: 'rgba(255, 255, 255, 0.2)',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Voltage (V)',
+                                font: { size: 13, weight: '600' }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Current (A)',
+                                font: { size: 13, weight: '600' }
+                            },
+                            grid: {
+                                drawOnChartArea: false
+                            }
+                        },
+                        x: {
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateChartData(data) {
+            const timestamp = new Date().toLocaleTimeString();
+            
+            chartData.labels.push(timestamp);
+            chartData.power.L1.push(parseFloat(data.dayaL1) || 0);
+            chartData.power.L2.push(parseFloat(data.dayaL2) || 0);
+            chartData.power.L3.push(parseFloat(data.dayaL3) || 0);
+            chartData.power.total.push(parseFloat(data.dayaAvg) || 0);
+            chartData.voltage.L1.push(parseFloat(data.teganganL1) || 0);
+            chartData.voltage.L2.push(parseFloat(data.teganganL2) || 0);
+            chartData.voltage.L3.push(parseFloat(data.teganganL3) || 0);
+            chartData.current.L1.push(parseFloat(data.arusL1) || 0);
+            chartData.current.L2.push(parseFloat(data.arusL2) || 0);
+            chartData.current.L3.push(parseFloat(data.arusL3) || 0);
+
+            if (chartData.labels.length > MAX_DATA_POINTS) {
+                chartData.labels.shift();
+                Object.keys(chartData.power).forEach(key => chartData.power[key].shift());
+                Object.keys(chartData.voltage).forEach(key => chartData.voltage[key].shift());
+                Object.keys(chartData.current).forEach(key => chartData.current[key].shift());
+            }
+
+            powerChart.update('none');
+            voltageCurrentChart.update('none');
+        }
+
+        function updateDashboard(data) {
+            document.getElementById('sublokasi').textContent = data.sublokasi || 'N/A';
+            document.getElementById('devModel').textContent = data.devModel || 'N/A';
+            document.getElementById('sn').textContent = data.sn || 'N/A';
+            document.getElementById('manufacturer').textContent = data.manufacturer || 'N/A';
+
+            document.getElementById('dayaL1').textContent = parseFloat(data.dayaL1 || 0).toFixed(2);
+            document.getElementById('dayaL2').textContent = parseFloat(data.dayaL2 || 0).toFixed(2);
+            document.getElementById('dayaL3').textContent = parseFloat(data.dayaL3 || 0).toFixed(2);
+            document.getElementById('dayaAvg').textContent = parseFloat(data.dayaAvg || 0).toFixed(2);
+
+            document.getElementById('teganganL1').textContent = parseFloat(data.teganganL1 || 0).toFixed(2);
+            document.getElementById('teganganL2').textContent = parseFloat(data.teganganL2 || 0).toFixed(2);
+            document.getElementById('teganganL3').textContent = parseFloat(data.teganganL3 || 0).toFixed(2);
+            document.getElementById('teganganAvg').textContent = parseFloat(data.teganganAvg || 0).toFixed(2);
+
+            document.getElementById('arusL1').textContent = parseFloat(data.arusL1 || 0).toFixed(3);
+            document.getElementById('arusL2').textContent = parseFloat(data.arusL2 || 0).toFixed(3);
+            document.getElementById('arusL3').textContent = parseFloat(data.arusL3 || 0).toFixed(3);
+            document.getElementById('arusAvg').textContent = parseFloat(data.arusAvg || 0).toFixed(3);
+
+            document.getElementById('powerAct').textContent = parseFloat(data.powerAct || 0).toFixed(2);
+            document.getElementById('powerReact').textContent = parseFloat(data.powerReact || 0).toFixed(2);
+            document.getElementById('powerAppr').textContent = parseFloat(data.powerAppr || 0).toFixed(2);
+            document.getElementById('powerfactor').textContent = parseFloat(data.powerfactor || 0).toFixed(2);
+
+            document.getElementById('frekuensi').textContent = parseFloat(data.frekuensi || 0).toFixed(2);
+            document.getElementById('energyAct').textContent = parseFloat(data.energyAct || 0).toFixed(2);
+            document.getElementById('energyReact').textContent = parseFloat(data.energyReact || 0).toFixed(2);
+            document.getElementById('kwh').textContent = parseFloat(data.kwh || 0).toFixed(2);
+
+            updateChartData(data);
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleString();
+        }
+
+        async function fetchAllDevices() {
+            try {
+                const response = await fetch(API_ENDPOINT);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                allDevices = Array.isArray(data) ? data : [data];
+                
+                populateDeviceSelector();
+                
+                if (allDevices.length > 0) {
+                    currentDeviceId = allDevices[0].id;
+                    updateDashboard(allDevices[0]);
+                }
+                
+                document.getElementById('loadingContainer').style.display = 'none';
+                document.getElementById('dashboardContent').style.display = 'block';
+                document.getElementById('errorContainer').innerHTML = '';
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById('errorContainer').innerHTML = `
+                    <div class="error">
+                        ⚠️ Connection Error: ${error.message}<br>
+                        Unable to connect to API server. Please check if the server is running on http://localhost:3000
+                    </div>
+                `;
+            }
+        }
+
+        function populateDeviceSelector() {
+            const select = document.getElementById('deviceSelect');
+            select.innerHTML = '';
+            
+            allDevices.forEach(device => {
+                const option = document.createElement('option');
+                option.value = device.id;
+                option.textContent = `${device.devName} (${device.sn})`;
+                select.appendChild(option);
+            });
+            
+            select.addEventListener('change', (e) => {
+                currentDeviceId = parseInt(e.target.value);
+                const selectedDevice = allDevices.find(d => d.id === currentDeviceId);
+                if (selectedDevice) {
+                    updateDashboard(selectedDevice);
+                }
+            });
+        }
+
+        async function fetchData() {
+            try {
+                const response = await fetch(API_ENDPOINT);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                allDevices = Array.isArray(data) ? data : [data];
+                
+                const selectedDevice = allDevices.find(d => d.id === currentDeviceId) || allDevices[0];
+                if (selectedDevice) {
+                    updateDashboard(selectedDevice);
+                }
+                
+                document.getElementById('errorContainer').innerHTML = '';
+                
+            } catch (error) {
+                console.error('Error fetching data:', error);
+                document.getElementById('errorContainer').innerHTML = `
+                    <div class="error">
+                        ⚠️ Update Error: ${error.message}<br>
+                        Connection lost. Retrying...
+                    </div>
+                `;
+            }
+        }
+
+        window.addEventListener('load', () => {
+            initCharts();
+            fetchAllDevices();
+            setInterval(fetchData, UPDATE_INTERVAL);
+        });
+    </script>
+</body>
+</html>
